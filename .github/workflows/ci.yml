@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: scripts/check
+    # macOS: the checks use zsh and plutil, and the tests use macOS's python3.
+    # The repo is public, so its macOS minutes are free.
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install shellcheck shfmt
+      - uses: astral-sh/setup-uv@v6
+      - run: uv tool install ruff==0.17.3
+      - run: scripts/check

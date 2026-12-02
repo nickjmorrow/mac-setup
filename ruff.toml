@@ -1,0 +1,13 @@
+# Ruff (https://docs.astral.sh/ruff/): `ruff format` for layout, `ruff check` for lint. scripts/check runs both.
+line-length = 120
+# brightness.py runs on macOS's /usr/bin/python3 (3.9), and secrets.py may too on a fresh Mac.
+target-version = "py39"
+
+[format]
+quote-style = "preserve"
+
+[lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501",  # long strings and comments the formatter can't wrap
+]

@@ -1,0 +1,51 @@
+#!/bin/sh
+# Everything a change must pass before it's done: format, lint and syntax checks, then the tests.
+# CI runs this same script. It never runs setup.sh or macos.sh.
+# Usage: scripts/check          (a few seconds)
+#        scripts/check --fast   (format and lint only)
+# Needs ruff, shellcheck and shfmt (brew install ruff shellcheck shfmt; the Brewfile has the last two).
+set -eu
+cd "$(dirname "$0")/.."
+
+step() { printf '\n==> %s\n' "$1"; }
+
+# Bash/sh scripts, found by their shebang (zsh ones are checked separately: shellcheck and shfmt don't support zsh).
+shebang() { git ls-files | while read -r f; do if head -n1 "$f" | grep -Eq "^#!.*[/ ]$1\$"; then echo "$f"; fi; done; }
+sh_files=$(shebang '(ba)?sh')
+zsh_files=$(shebang zsh)
+
+step "Python format (ruff; run 'ruff format .' to fix)"
+ruff format --check .
+
+step "Python lint (ruff; 'ruff check --fix .' fixes what it safely can)"
+ruff check .
+
+step "Shell format (shfmt; run 'shfmt -i 2 -ci -w <file>' to fix)"
+# shellcheck disable=SC2086 # word-split the file list on purpose
+shfmt -i 2 -ci -d $sh_files
+
+step "Shell lint (shellcheck)"
+# shellcheck disable=SC2086
+shellcheck $sh_files
+
+step "zsh syntax (zsh -n)"
+for f in $zsh_files; do zsh -n "$f"; done
+
+step "Brewfile syntax (ruby -c)"
+for f in Brewfile Brewfile.personal; do ruby -c "$f" >/dev/null; done
+
+step "plists (plutil -lint)"
+git ls-files '*.plist' | while read -r f; do plutil -lint "$f" >/dev/null || exit 1; done
+
+step "JSON"
+git ls-files '*.json' | while read -r f; do python3 -m json.tool "$f" >/dev/null || exit 1; done
+
+if [ "${1:-}" = "--fast" ]; then
+  printf '\nFormat and lint passed.\n'
+  exit 0
+fi
+
+step "Tests (python3 -m unittest)"
+python3 -m unittest -q
+
+printf '\nAll checks passed.\n'
